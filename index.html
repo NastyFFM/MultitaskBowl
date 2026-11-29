@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#fdf0b8">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="description" content="Throw tasks into named bowls. Pull one out when you're ready.">
+  <title>Task Bowl</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M6 24h52c0 18-10 30-26 30S6 42 6 24z' fill='%23cfe8e6' stroke='%231f1a17' stroke-width='4'/%3E%3Cellipse cx='32' cy='24' rx='26' ry='7' fill='%23f6fbfa' stroke='%231f1a17' stroke-width='4'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;700;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="app" id="app">
+    <header class="header">
+      <h1 class="title">TASK BOWL</h1>
+      <p class="tagline" data-i18n="tagline">Throw tasks in.<br>Pull one out when you're ready.</p>
+    </header>
+
+    <!-- Bowl selector -->
+    <nav class="bowl-nav" aria-label="Bowls">
+      <div class="bowl-chips" id="bowlChips"></div>
+      <button class="chip chip-add" id="addBowlBtn" type="button" aria-label="New bowl" title="New bowl">+</button>
+    </nav>
+
+    <!-- Composer -->
+    <section class="composer">
+      <textarea id="taskInput" class="task-input" rows="3" maxlength="140" placeholder="Write one task..." data-i18n-placeholder="placeholder"></textarea>
+      <div class="actions">
+        <button class="btn btn-dark" id="tossBtn" type="button" data-i18n="toss">CRUMPLE + TOSS</button>
+        <button class="btn btn-light" id="pickBtn" type="button" data-i18n="pick">PICK ONE</button>
+      </div>
+    </section>
+
+    <!-- Bowl -->
+    <section class="bowl-stage">
+      <div class="bowl-wrap" id="bowlWrap">
+        <svg class="bowl" id="bowlSvg" viewBox="0 0 320 220" aria-hidden="true">
+          <defs>
+            <linearGradient id="bowlFill" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#fbfefe"/>
+              <stop offset="1" class="bowl-tint-stop" stop-color="#bfe3e0"/>
+            </linearGradient>
+            <clipPath id="bowlClip">
+              <path d="M14 56 C14 150 70 212 160 212 C250 212 306 150 306 56 Z"/>
+            </clipPath>
+          </defs>
+          <!-- body -->
+          <path class="bowl-body" d="M14 56 C14 150 70 212 160 212 C250 212 306 150 306 56 Z" fill="url(#bowlFill)" stroke="#1f1a17" stroke-width="4" stroke-linejoin="round"/>
+          <!-- papers -->
+          <g id="papers" clip-path="url(#bowlClip)"></g>
+          <!-- highlight -->
+          <path d="M40 80 C44 130 70 170 110 190" fill="none" stroke="#ffffff" stroke-opacity=".8" stroke-width="6" stroke-linecap="round"/>
+          <!-- rim -->
+          <ellipse cx="160" cy="56" rx="146" ry="22" fill="#f8fdfc" stroke="#1f1a17" stroke-width="4"/>
+          <ellipse cx="160" cy="56" rx="132" ry="14" class="bowl-inner" fill="#e6f3f2" stroke="#1f1a17" stroke-width="2.5" stroke-opacity=".35"/>
+        </svg>
+        <div class="bowl-label" id="bowlLabel"></div>
+      </div>
+      <p class="stats">
+        <span id="statInBowl"></span><br>
+        <span class="stat-done" id="statDone"></span>
+      </p>
+    </section>
+
+    <!-- Bottom bar -->
+    <footer class="bottom-bar">
+      <button class="round-btn" id="settingsBtn" type="button" aria-label="Bowl settings" title="Bowl settings">
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3H9l-.3 2.9a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.5L4.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.4 7.4 0 0 0 1.7 1L9 21h6l.3-2.9a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.5L19.4 13zM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7z"/></svg>
+      </button>
+      <button class="round-btn round-btn-text" id="langBtn" type="button" aria-label="Switch language" title="Switch language">D</button>
+      <button class="round-btn" id="listBtn" type="button" aria-label="Show tasks in the bowl" title="Show tasks">
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M4 6.5A1.5 1.5 0 1 1 4 3.5a1.5 1.5 0 0 1 0 3zm0 7a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm0 7a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zM8 4h13v2H8V4zm0 7h13v2H8v-2zm0 7h13v2H8v-2z"/></svg>
+      </button>
+    </footer>
+  </main>
+
+  <!-- Flying paper for the toss animation -->
+  <div class="fly-paper" id="flyPaper" aria-hidden="true"></div>
+
+  <!-- Toast -->
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <!-- List modal -->
+  <div class="modal-backdrop" id="listModal" hidden>
+    <div class="modal sheet" role="dialog" aria-modal="true" aria-labelledby="listTitle">
+      <div class="modal-head">
+        <h2 class="modal-title" id="listTitle" data-i18n="inTheBowl">In the Bowl</h2>
+        <button class="close-btn" type="button" data-close aria-label="Close">
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+      <p class="modal-hint" data-i18n="swipeHint">Swipe a task sideways to delete it.</p>
+      <ul class="task-list" id="taskList"></ul>
+      <p class="empty-note" id="listEmpty" data-i18n="emptyList" hidden>This bowl is empty.</p>
+    </div>
+  </div>
+
+  <!-- Picked task modal -->
+  <div class="modal-backdrop" id="pickModal" hidden>
+    <div class="modal card" role="dialog" aria-modal="true" aria-labelledby="pickTitle">
+      <h2 class="card-title" id="pickTitle" data-i18n="yourTask">YOUR TASK</h2>
+      <div class="picked-paper" id="pickedText"></div>
+      <div class="actions">
+        <button class="btn btn-green" id="doneBtn" type="button" data-i18n="done">DONE</button>
+        <button class="btn btn-light" id="tossBackBtn" type="button" data-i18n="tossBack">TOSS BACK</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bowl settings / new bowl modal -->
+  <div class="modal-backdrop" id="bowlModal" hidden>
+    <div class="modal sheet" role="dialog" aria-modal="true" aria-labelledby="bowlModalTitle">
+      <div class="modal-head">
+        <h2 class="modal-title" id="bowlModalTitle">Bowl</h2>
+        <button class="close-btn" type="button" data-close aria-label="Close">
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+      <label class="field">
+        <span class="field-label" data-i18n="bowlName">Name</span>
+        <input id="bowlNameInput" class="text-input" type="text" maxlength="24" autocomplete="off" placeholder="e.g. Household" data-i18n-placeholder="bowlNamePlaceholder">
+      </label>
+      <div class="field">
+        <span class="field-label" data-i18n="bowlColor">Colour</span>
+        <div class="swatches" id="swatches"></div>
+      </div>
+      <div class="actions actions-stack">
+        <button class="btn btn-dark" id="saveBowlBtn" type="button" data-i18n="save">SAVE</button>
+        <button class="btn btn-light" id="resetDoneBtn" type="button" data-i18n="resetDone">RESET COMPLETED COUNT</button>
+        <button class="btn btn-danger" id="deleteBowlBtn" type="button" data-i18n="deleteBowl">DELETE BOWL</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
