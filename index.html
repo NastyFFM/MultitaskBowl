@@ -21,6 +21,13 @@
       <p class="tagline" data-i18n="tagline">Throw tasks in.<br>Pull one out when you're ready.</p>
     </header>
 
+    <!-- View toggle -->
+    <div class="view-toggle" role="tablist" aria-label="View">
+      <button class="view-tab" id="viewSingleBtn" type="button" role="tab" data-view="single" data-i18n="viewSingle">ONE BOWL</button>
+      <button class="view-tab" id="viewMultiBtn" type="button" role="tab" data-view="multi" data-i18n="viewMulti">ALL BOWLS</button>
+    </div>
+
+    <div class="view view-single" id="viewSingle">
     <!-- Bowl selector -->
     <nav class="bowl-nav" aria-label="Bowls">
       <div class="bowl-chips" id="bowlChips"></div>
@@ -66,6 +73,18 @@
         <span class="stat-done" id="statDone"></span>
       </p>
     </section>
+    </div>
+
+    <!-- Multi view -->
+    <div class="view view-multi" id="viewMulti" hidden>
+      <p class="multi-hint" data-i18n="multiHint">Tap a bowl to pick from it, or pick from all of them at once.</p>
+      <div class="bowl-grid" id="bowlGrid"></div>
+      <button class="btn btn-dark btn-wide" id="pickAllBtn" type="button" data-i18n="pickAll">PICK FROM ALL BOWLS</button>
+      <p class="stats">
+        <span id="statAll"></span><br>
+        <span class="stat-done" id="statAllDone"></span>
+      </p>
+    </div>
 
     <!-- Bottom bar -->
     <footer class="bottom-bar">
@@ -105,6 +124,7 @@
     <div class="modal card" role="dialog" aria-modal="true" aria-labelledby="pickTitle">
       <h2 class="card-title" id="pickTitle" data-i18n="yourTask">YOUR TASK</h2>
       <div class="picked-paper" id="pickedText"></div>
+      <p class="picked-from" id="pickedFrom"></p>
       <div class="actions">
         <button class="btn btn-green" id="doneBtn" type="button" data-i18n="done">DONE</button>
         <button class="btn btn-light" id="tossBackBtn" type="button" data-i18n="tossBack">TOSS BACK</button>

@@ -50,6 +50,14 @@
       langBtn: 'D',
       langTitle: 'Auf Deutsch wechseln',
       delete: 'DELETE',
+      viewSingle: 'ONE BOWL',
+      viewMulti: 'ALL BOWLS',
+      multiHint: 'Tap a bowl to pick from it, or pick from all of them at once.',
+      pickAll: 'PICK FROM ALL BOWLS',
+      openBowl: 'Open bowl',
+      fromBowl: (name) => `from ${name}`,
+      allStats: (n, b) => `${n} ${n === 1 ? 'task' : 'tasks'} in ${b} ${b === 1 ? 'bowl' : 'bowls'}`,
+      allEmpty: 'All bowls are empty. Throw something in first!',
     },
     de: {
       tagline: 'Wirf Aufgaben rein.<br>Zieh eine raus, wenn du bereit bist.',
@@ -86,6 +94,14 @@
       langBtn: 'E',
       langTitle: 'Switch to English',
       delete: 'LÖSCHEN',
+      viewSingle: 'EINE SCHÜSSEL',
+      viewMulti: 'ALLE SCHÜSSELN',
+      multiHint: 'Tippe auf eine Schüssel, um daraus zu ziehen, oder ziehe aus allen gleichzeitig.',
+      pickAll: 'AUS ALLEN SCHÜSSELN ZIEHEN',
+      openBowl: 'Schüssel öffnen',
+      fromBowl: (name) => `aus ${name}`,
+      allStats: (n, b) => `${n} ${n === 1 ? 'Aufgabe' : 'Aufgaben'} in ${b} ${b === 1 ? 'Schüssel' : 'Schüsseln'}`,
+      allEmpty: 'Alle Schüsseln sind leer. Wirf erst etwas rein!',
     },
   };
 
@@ -96,7 +112,7 @@
   function defaultState() {
     const lang = (navigator.language || 'en').toLowerCase().startsWith('de') ? 'de' : 'en';
     const bowl = { id: uid(), name: I18N[lang].defaultBowl, color: 'aqua', tasks: [], done: 0 };
-    return { lang, activeBowl: bowl.id, bowls: [bowl] };
+    return { lang, view: 'single', activeBowl: bowl.id, bowls: [bowl] };
   }
 
   function load() {
@@ -106,6 +122,7 @@
       const s = JSON.parse(raw);
       if (!s || !Array.isArray(s.bowls) || !s.bowls.length) return defaultState();
       s.lang = s.lang === 'de' ? 'de' : 'en';
+      s.view = s.view === 'multi' ? 'multi' : 'single';
       s.bowls.forEach((b) => {
         b.id = b.id || uid();
         b.name = String(b.name || '').slice(0, 24) || '?';
@@ -185,6 +202,15 @@
     saveBowl: $('#saveBowlBtn'),
     resetDone: $('#resetDoneBtn'),
     deleteBowl: $('#deleteBowlBtn'),
+    viewSingle: $('#viewSingle'),
+    viewMulti: $('#viewMulti'),
+    viewSingleBtn: $('#viewSingleBtn'),
+    viewMultiBtn: $('#viewMultiBtn'),
+    grid: $('#bowlGrid'),
+    pickAll: $('#pickAllBtn'),
+    statAll: $('#statAll'),
+    statAllDone: $('#statAllDone'),
+    pickedFrom: $('#pickedFrom'),
   };
 
   /* ---------- Rendering ---------- */
@@ -291,10 +317,95 @@
     return '#' + a.map((v, i) => Math.round(v + (bb[i] - v) * amt).toString(16).padStart(2, '0')).join('');
   }
 
+  function miniBowlSvg(b) {
+    const c = colorOf(b.color);
+    const gid = 'g-' + b.id;
+    const cid = 'c-' + b.id;
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('class', 'bowl');
+    svg.setAttribute('viewBox', '0 0 320 220');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.innerHTML = `
+      <defs>
+        <linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#fbfefe"/>
+          <stop offset="1" stop-color="${c.tint}"/>
+        </linearGradient>
+        <clipPath id="${cid}"><path d="M14 56 C14 150 70 212 160 212 C250 212 306 150 306 56 Z"/></clipPath>
+      </defs>
+      <path d="M14 56 C14 150 70 212 160 212 C250 212 306 150 306 56 Z" fill="url(#${gid})" stroke="#1f1a17" stroke-width="5" stroke-linejoin="round"/>
+      <g class="mini-papers" clip-path="url(#${cid})"></g>
+      <path d="M40 80 C44 130 70 170 110 190" fill="none" stroke="#ffffff" stroke-opacity=".8" stroke-width="7" stroke-linecap="round"/>
+      <ellipse cx="160" cy="56" rx="146" ry="22" fill="#f8fdfc" stroke="#1f1a17" stroke-width="5"/>
+      <ellipse cx="160" cy="56" rx="132" ry="14" fill="${mix(c.tint, '#ffffff', 0.55)}" stroke="#1f1a17" stroke-width="3" stroke-opacity=".35"/>`;
+    const papers = svg.querySelector('.mini-papers');
+    const shown = b.tasks.slice(-10);
+    shown.forEach((task, i) => papers.appendChild(makePaper(task, i, shown.length)));
+    return svg;
+  }
+
+  function renderMulti() {
+    el.grid.innerHTML = '';
+    el.grid.classList.toggle('single-col', state.bowls.length === 1);
+    el.grid.classList.toggle('three-col', state.bowls.length >= 7);
+    state.bowls.forEach((b) => {
+      const card = document.createElement('div');
+      card.className = 'mini-bowl' + (b.tasks.length ? '' : ' empty');
+      card.dataset.id = b.id;
+      card.setAttribute('role', 'button');
+      card.tabIndex = 0;
+      card.appendChild(miniBowlSvg(b));
+      const name = document.createElement('div');
+      name.className = 'mini-name';
+      name.textContent = b.name;
+      const count = document.createElement('div');
+      count.className = 'mini-count';
+      count.textContent = t('tasksInBowl', b.tasks.length);
+      const open = document.createElement('button');
+      open.type = 'button';
+      open.className = 'open-btn';
+      open.title = t('openBowl');
+      open.setAttribute('aria-label', t('openBowl'));
+      open.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" d="M7 17L17 7M9 7h8v8"/></svg>';
+      open.addEventListener('click', (e) => {
+        e.stopPropagation();
+        state.activeBowl = b.id;
+        save();
+        setView('single');
+      });
+      card.append(name, count, open);
+      card.addEventListener('click', () => pickFrom(b, card));
+      card.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pickFrom(b, card); } });
+      el.grid.appendChild(card);
+    });
+    const total = state.bowls.reduce((n, b) => n + b.tasks.length, 0);
+    const doneTotal = state.bowls.reduce((n, b) => n + b.done, 0);
+    el.statAll.textContent = t('allStats', total, state.bowls.length);
+    el.statAllDone.textContent = t('tasksDone', doneTotal);
+    el.pickAll.disabled = total === 0;
+  }
+
+  function setView(view) {
+    state.view = view;
+    save();
+    el.viewSingle.hidden = view !== 'single';
+    el.viewMulti.hidden = view !== 'multi';
+    el.viewSingleBtn.classList.toggle('active', view === 'single');
+    el.viewMultiBtn.classList.toggle('active', view === 'multi');
+    el.viewSingleBtn.setAttribute('aria-selected', view === 'single');
+    el.viewMultiBtn.setAttribute('aria-selected', view === 'multi');
+    // The gear edits the active bowl, which only makes sense in single view.
+    el.settings.hidden = view !== 'single';
+    el.list.hidden = view !== 'single';
+    if (view === 'single') { renderChips(); renderBowl(); } else { renderMulti(); }
+  }
+
   function renderAll(opts) {
     applyI18n();
     renderChips();
     renderBowl(opts);
+    renderMulti();
+    setView(state.view);
   }
 
   /* ---------- Toast ---------- */
@@ -381,28 +492,61 @@
 
   /* ---------- Pick ---------- */
 
-  let picked = null;
+  let picked = null; // { bowlId, task }
+
+  function shakeEl(node) {
+    node.classList.remove('shake');
+    void node.offsetWidth;
+    node.classList.add('shake');
+  }
+
+  function showPicked(bowl, task, paperEl, showSource) {
+    picked = { bowlId: bowl.id, task };
+    if (paperEl) paperEl.classList.add('leave');
+    el.pickedText.textContent = task.text;
+    el.pickedFrom.innerHTML = '';
+    if (showSource) {
+      const dot = document.createElement('span');
+      dot.className = 'from-dot';
+      dot.style.background = colorOf(bowl.color).chip;
+      el.pickedFrom.appendChild(dot);
+      el.pickedFrom.appendChild(document.createTextNode(t('fromBowl', bowl.name)));
+    }
+    setTimeout(() => openModal(el.pickModal), paperEl ? 220 : 0);
+  }
+
   function pick() {
     const b = activeBowl();
-    if (!b.tasks.length) {
-      toast(t('emptyToast'));
-      el.bowlWrap.classList.remove('shake');
-      void el.bowlWrap.offsetWidth;
-      el.bowlWrap.classList.add('shake');
+    if (!b.tasks.length) { toast(t('emptyToast')); shakeEl(el.bowlWrap); return; }
+    const task = b.tasks[Math.floor(Math.random() * b.tasks.length)];
+    showPicked(b, task, el.papers.querySelector(`[data-id="${task.id}"]`), false);
+  }
+
+  function pickFrom(bowl, card) {
+    if (!bowl.tasks.length) { toast(t('emptyToast')); shakeEl(card); return; }
+    const task = bowl.tasks[Math.floor(Math.random() * bowl.tasks.length)];
+    showPicked(bowl, task, card.querySelector(`[data-id="${task.id}"]`), true);
+  }
+
+  // Every task across all bowls has the same chance, so fuller bowls come up more often.
+  function pickAll() {
+    const pool = [];
+    state.bowls.forEach((b) => b.tasks.forEach((task) => pool.push({ b, task })));
+    if (!pool.length) {
+      toast(t('allEmpty'));
+      el.grid.querySelectorAll('.mini-bowl').forEach(shakeEl);
       return;
     }
-    picked = b.tasks[Math.floor(Math.random() * b.tasks.length)];
-    const paper = el.papers.querySelector(`[data-id="${picked.id}"]`);
-    if (paper) paper.classList.add('leave');
-    el.pickedText.textContent = picked.text;
-    setTimeout(() => openModal(el.pickModal), paper ? 220 : 0);
+    const { b, task } = pool[Math.floor(Math.random() * pool.length)];
+    const card = el.grid.querySelector(`.mini-bowl[data-id="${b.id}"]`);
+    showPicked(b, task, card ? card.querySelector(`[data-id="${task.id}"]`) : null, true);
   }
 
   function finishPick(done) {
     if (!picked) { closeModal(el.pickModal); return; }
-    const b = activeBowl();
-    if (done) {
-      b.tasks = b.tasks.filter((x) => x.id !== picked.id);
+    const b = state.bowls.find((x) => x.id === picked.bowlId);
+    if (done && b) {
+      b.tasks = b.tasks.filter((x) => x.id !== picked.task.id);
       b.done += 1;
       save();
     }
@@ -410,6 +554,7 @@
     closeModal(el.pickModal);
     renderChips();
     renderBowl();
+    renderMulti();
   }
 
   /* ---------- List with swipe-to-delete ---------- */
@@ -561,6 +706,9 @@
 
   el.toss.addEventListener('click', toss);
   el.pick.addEventListener('click', pick);
+  el.pickAll.addEventListener('click', pickAll);
+  el.viewSingleBtn.addEventListener('click', () => setView('single'));
+  el.viewMultiBtn.addEventListener('click', () => setView('multi'));
   el.input.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); toss(); }
   });
