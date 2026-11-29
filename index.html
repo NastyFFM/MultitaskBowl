@@ -77,8 +77,12 @@
 
     <!-- Multi view -->
     <div class="view view-multi" id="viewMulti" hidden>
-      <p class="multi-hint" data-i18n="multiHint">Tap a bowl to pick from it, or pick from all of them at once.</p>
+      <div class="multi-head">
+        <p class="multi-hint" data-i18n="multiHint">Tap a bowl to pick from it, or pick from all of them at once.</p>
+        <button class="arrange-btn" id="arrangeBtn" type="button" data-i18n="arrange">ARRANGE</button>
+      </div>
       <div class="bowl-grid" id="bowlGrid"></div>
+      <p class="empty-note" id="gridEmpty" data-i18n="noneSelected" hidden>No bowls selected. Tap “Arrange” to choose some.</p>
       <button class="btn btn-dark btn-wide" id="pickAllBtn" type="button" data-i18n="pickAll">PICK FROM ALL BOWLS</button>
       <p class="stats">
         <span id="statAll"></span><br>
@@ -129,6 +133,20 @@
         <button class="btn btn-green" id="doneBtn" type="button" data-i18n="done">DONE</button>
         <button class="btn btn-light" id="tossBackBtn" type="button" data-i18n="tossBack">TOSS BACK</button>
       </div>
+    </div>
+  </div>
+
+  <!-- Arrange bowls modal -->
+  <div class="modal-backdrop" id="arrangeModal" hidden>
+    <div class="modal sheet" role="dialog" aria-modal="true" aria-labelledby="arrangeTitle">
+      <div class="modal-head">
+        <h2 class="modal-title" id="arrangeTitle" data-i18n="arrangeTitle">Arrange Bowls</h2>
+        <button class="close-btn" type="button" data-close aria-label="Close">
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+      <p class="modal-hint" data-i18n="arrangeHint">Drag to reorder. The switch decides whether a bowl shows up in the overview.</p>
+      <ul class="arrange-list" id="arrangeList"></ul>
     </div>
   </div>
 

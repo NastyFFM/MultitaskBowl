@@ -58,6 +58,14 @@
       fromBowl: (name) => `from ${name}`,
       allStats: (n, b) => `${n} ${n === 1 ? 'task' : 'tasks'} in ${b} ${b === 1 ? 'bowl' : 'bowls'}`,
       allEmpty: 'All bowls are empty. Throw something in first!',
+      arrange: 'ARRANGE',
+      arrangeTitle: 'Arrange Bowls',
+      arrangeHint: 'Drag to reorder. The switch decides whether a bowl shows up in the overview.',
+      noneSelected: 'No bowls selected. Tap “Arrange” to choose some.',
+      allStatsPartial: (n, shown, total) => `${n} ${n === 1 ? 'task' : 'tasks'} in ${shown} of ${total} bowls`,
+      moveUp: 'Move up',
+      moveDown: 'Move down',
+      showInOverview: 'Show in overview',
     },
     de: {
       tagline: 'Wirf Aufgaben rein.<br>Zieh eine raus, wenn du bereit bist.',
@@ -102,6 +110,14 @@
       fromBowl: (name) => `aus ${name}`,
       allStats: (n, b) => `${n} ${n === 1 ? 'Aufgabe' : 'Aufgaben'} in ${b} ${b === 1 ? 'Schüssel' : 'Schüsseln'}`,
       allEmpty: 'Alle Schüsseln sind leer. Wirf erst etwas rein!',
+      arrange: 'ANORDNEN',
+      arrangeTitle: 'Schüsseln anordnen',
+      arrangeHint: 'Ziehen zum Sortieren. Der Schalter bestimmt, ob eine Schüssel in der Gesamtansicht erscheint.',
+      noneSelected: 'Keine Schüssel ausgewählt. Tippe auf „Anordnen“, um welche zu wählen.',
+      allStatsPartial: (n, shown, total) => `${n} ${n === 1 ? 'Aufgabe' : 'Aufgaben'} in ${shown} von ${total} Schüsseln`,
+      moveUp: 'Nach oben',
+      moveDown: 'Nach unten',
+      showInOverview: 'In Gesamtansicht zeigen',
     },
   };
 
@@ -129,6 +145,7 @@
         b.color = COLORS.some((c) => c.id === b.color) ? b.color : 'aqua';
         b.tasks = Array.isArray(b.tasks) ? b.tasks.filter((t) => t && t.text) : [];
         b.done = Number(b.done) || 0;
+        b.hidden = b.hidden === true;
       });
       if (!s.bowls.some((b) => b.id === s.activeBowl)) s.activeBowl = s.bowls[0].id;
       return s;
@@ -211,7 +228,12 @@
     statAll: $('#statAll'),
     statAllDone: $('#statAllDone'),
     pickedFrom: $('#pickedFrom'),
+    arrange: $('#arrangeBtn'),
+    arrangeModal: $('#arrangeModal'),
+    arrangeList: $('#arrangeList'),
+    gridEmpty: $('#gridEmpty'),
   };
+  const shownBowls = () => state.bowls.filter((b) => !b.hidden);
 
   /* ---------- Rendering ---------- */
 
@@ -345,10 +367,12 @@
   }
 
   function renderMulti() {
+    const bowls = shownBowls();
     el.grid.innerHTML = '';
-    el.grid.classList.toggle('single-col', state.bowls.length === 1);
-    el.grid.classList.toggle('three-col', state.bowls.length >= 7);
-    state.bowls.forEach((b) => {
+    el.grid.classList.toggle('single-col', bowls.length === 1);
+    el.grid.classList.toggle('three-col', bowls.length >= 7);
+    el.gridEmpty.hidden = bowls.length > 0;
+    bowls.forEach((b) => {
       const card = document.createElement('div');
       card.className = 'mini-bowl' + (b.tasks.length ? '' : ' empty');
       card.dataset.id = b.id;
@@ -378,9 +402,11 @@
       card.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pickFrom(b, card); } });
       el.grid.appendChild(card);
     });
-    const total = state.bowls.reduce((n, b) => n + b.tasks.length, 0);
-    const doneTotal = state.bowls.reduce((n, b) => n + b.done, 0);
-    el.statAll.textContent = t('allStats', total, state.bowls.length);
+    const total = bowls.reduce((n, b) => n + b.tasks.length, 0);
+    const doneTotal = bowls.reduce((n, b) => n + b.done, 0);
+    el.statAll.textContent = bowls.length === state.bowls.length
+      ? t('allStats', total, bowls.length)
+      : t('allStatsPartial', total, bowls.length, state.bowls.length);
     el.statAllDone.textContent = t('tasksDone', doneTotal);
     el.pickAll.disabled = total === 0;
   }
@@ -531,7 +557,7 @@
   // Every task across all bowls has the same chance, so fuller bowls come up more often.
   function pickAll() {
     const pool = [];
-    state.bowls.forEach((b) => b.tasks.forEach((task) => pool.push({ b, task })));
+    shownBowls().forEach((b) => b.tasks.forEach((task) => pool.push({ b, task })));
     if (!pool.length) {
       toast(t('allEmpty'));
       el.grid.querySelectorAll('.mini-bowl').forEach(shakeEl);
@@ -702,11 +728,109 @@
     toast(t('bowlDeleted', b.name));
   }
 
+  /* ---------- Arrange bowls (order + visibility in overview) ---------- */
+
+  function renderArrange() {
+    el.arrangeList.innerHTML = '';
+    state.bowls.forEach((b, i) => {
+      const li = document.createElement('li');
+      li.className = 'arrange-row' + (b.hidden ? ' off' : '');
+      li.dataset.id = b.id;
+      li.innerHTML = `
+        <span class="handle" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M9 5a2 2 0 1 1-4 0 2 2 0 0 1 4 0zm10 0a2 2 0 1 1-4 0 2 2 0 0 1 4 0zM9 12a2 2 0 1 1-4 0 2 2 0 0 1 4 0zm10 0a2 2 0 1 1-4 0 2 2 0 0 1 4 0zM9 19a2 2 0 1 1-4 0 2 2 0 0 1 4 0zm10 0a2 2 0 1 1-4 0 2 2 0 0 1 4 0z"/></svg></span>
+        <span class="arrange-dot"></span>
+        <span class="arrange-name"></span>
+        <span class="arrange-count">${b.tasks.length}</span>
+        <span class="moves">
+          <button type="button" class="move up" aria-label="${t('moveUp')}" ${i === 0 ? 'disabled' : ''}><svg viewBox="0 0 24 24" width="14" height="14"><path fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" d="M6 14l6-6 6 6"/></svg></button>
+          <button type="button" class="move down" aria-label="${t('moveDown')}" ${i === state.bowls.length - 1 ? 'disabled' : ''}><svg viewBox="0 0 24 24" width="14" height="14"><path fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" d="M6 10l6 6 6-6"/></svg></button>
+        </span>
+        <button type="button" class="switch" role="switch" aria-checked="${!b.hidden}" aria-label="${t('showInOverview')}"></button>`;
+      li.querySelector('.arrange-dot').style.background = colorOf(b.color).chip;
+      li.querySelector('.arrange-name').textContent = b.name;
+      li.querySelector('.up').addEventListener('click', () => moveBowl(b.id, -1));
+      li.querySelector('.down').addEventListener('click', () => moveBowl(b.id, 1));
+      li.querySelector('.switch').addEventListener('click', () => {
+        b.hidden = !b.hidden;
+        save();
+        renderArrange();
+        renderMulti();
+      });
+      attachDrag(li);
+      el.arrangeList.appendChild(li);
+    });
+  }
+
+  function moveBowl(id, dir) {
+    const i = state.bowls.findIndex((b) => b.id === id);
+    const j = i + dir;
+    if (i < 0 || j < 0 || j >= state.bowls.length) return;
+    [state.bowls[i], state.bowls[j]] = [state.bowls[j], state.bowls[i]];
+    afterReorder();
+  }
+
+  function afterReorder() {
+    save();
+    renderArrange();
+    renderChips();
+    renderMulti();
+  }
+
+  function attachDrag(li) {
+    const handle = li.querySelector('.handle');
+    let startY = 0, dragging = false;
+
+    // Listeners live on the document: moving the row in the DOM while dragging would
+    // otherwise drop pointer capture and swallow the pointerup.
+    const onMove = (e) => {
+      if (!dragging) return;
+      e.preventDefault();
+      li.style.transform = `translateY(${e.clientY - startY}px)`;
+      const rows = Array.from(el.arrangeList.children).filter((r) => r !== li);
+      let target = null;
+      for (const r of rows) {
+        const rect = r.getBoundingClientRect();
+        if (e.clientY < rect.top + rect.height / 2) { target = r; break; }
+      }
+      if (target !== li.nextElementSibling) {
+        // Keep the dragged row visually in place while its DOM position changes.
+        const before = li.getBoundingClientRect().top;
+        if (target) el.arrangeList.insertBefore(li, target); else el.arrangeList.appendChild(li);
+        const after = li.getBoundingClientRect().top;
+        startY += after - before;
+        li.style.transform = `translateY(${e.clientY - startY}px)`;
+      }
+    };
+    const onEnd = () => {
+      if (!dragging) return;
+      dragging = false;
+      document.removeEventListener('pointermove', onMove);
+      document.removeEventListener('pointerup', onEnd);
+      document.removeEventListener('pointercancel', onEnd);
+      li.classList.remove('dragging');
+      li.style.transform = '';
+      const order = Array.from(el.arrangeList.children).map((r) => r.dataset.id);
+      state.bowls.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+      afterReorder();
+    };
+    handle.addEventListener('pointerdown', (e) => {
+      if (e.button !== undefined && e.button !== 0) return;
+      e.preventDefault();
+      dragging = true; startY = e.clientY;
+      li.classList.add('dragging');
+      document.addEventListener('pointermove', onMove, { passive: false });
+      document.addEventListener('pointerup', onEnd);
+      document.addEventListener('pointercancel', onEnd);
+    });
+  }
+
   /* ---------- Wire up ---------- */
 
   el.toss.addEventListener('click', toss);
   el.pick.addEventListener('click', pick);
   el.pickAll.addEventListener('click', pickAll);
+  el.arrange.addEventListener('click', () => { renderArrange(); openModal(el.arrangeModal); });
+  el.gridEmpty.addEventListener('click', () => { renderArrange(); openModal(el.arrangeModal); });
   el.viewSingleBtn.addEventListener('click', () => setView('single'));
   el.viewMultiBtn.addEventListener('click', () => setView('multi'));
   el.input.addEventListener('keydown', (e) => {
